@@ -16,7 +16,7 @@ export async function onRequestPost(context) {
       });
     }
 
-    // 문의리스트 조회 (최신순)
+    // 문의리스트 조회 (질문 번호순; 동일 시각 INSERT 시 created_at만으로는 순서가 깨짐)
     const result = await db.prepare(`
       SELECT 
         id,
@@ -27,7 +27,7 @@ export async function onRequestPost(context) {
         answer_category,
         created_at
       FROM user_answers 
-      ORDER BY created_at DESC
+      ORDER BY session_id, question_id ASC, id DESC
     `).all();
 
     // 예약 정보 조회
@@ -59,7 +59,7 @@ export async function onRequestPost(context) {
       };
     });
 
-    // 세션별로 그룹화 (원본 UTC 시간 그대로 반환)
+    // 세션별로 그룹화 (질문 ID 기준 중복 제거 + 번호순)
     const inquiriesBySession = {};
     result.results.forEach(row => {
       const sessionId = row.session_id;
@@ -74,23 +74,32 @@ export async function onRequestPost(context) {
           consultationType: booking.consultationType || 'phone',
           status: booking.status || 'pending',
           answers: [],
-          createdAt: row.created_at,
+          _seenQuestionIds: new Set(),
+          createdAt: booking.bookingDate || row.created_at,
           bookingDate: booking.bookingDate || null,
           totalQuestions: 0
         };
       }
-      inquiriesBySession[sessionId].answers.push({
+
+      const inquiry = inquiriesBySession[sessionId];
+      // 같은 question_id가 여러 번 저장된 경우 최신(id DESC) 1건만 유지
+      if (inquiry._seenQuestionIds.has(row.question_id)) {
+        return;
+      }
+      inquiry._seenQuestionIds.add(row.question_id);
+
+      inquiry.answers.push({
         questionId: row.question_id,
         questionText: row.question_text,
         answerText: row.answer_text,
         answerCategory: row.answer_category,
         createdAt: row.created_at
       });
-      inquiriesBySession[sessionId].totalQuestions++;
+      inquiry.totalQuestions = inquiry.answers.length;
     });
 
     // 배열로 변환하고 최신순 정렬
-    const inquiries = Object.values(inquiriesBySession).sort((a, b) => 
+    const inquiries = Object.values(inquiriesBySession).map(({ _seenQuestionIds, ...inquiry }) => inquiry).sort((a, b) => 
       new Date(b.createdAt) - new Date(a.createdAt)
     );
 

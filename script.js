@@ -953,6 +953,11 @@ function hideModal(modalId) {
 
 // 상담 예약 처리
 async function handleBookConsultation() {
+  // 더블클릭/중복 제출 방지
+  if (isLoading || bookConsultationBtn.disabled) {
+    return;
+  }
+
   // 대화에서 이미 받은 정보 사용
   const name = getAnswerTextByCategory('성함') || '고객';
   const phone = getAnswerTextByCategory('휴대폰번호') || '';
@@ -961,19 +966,26 @@ async function handleBookConsultation() {
     showErrorModal('휴대폰번호 정보가 없습니다. 다시 시작해주세요.');
     return;
   }
+
+  isLoading = true;
+  bookConsultationBtn.disabled = true;
+  const originalBtnText = bookConsultationBtn.textContent;
+  bookConsultationBtn.textContent = '접수 중...';
   
   try {
-    // 모든 답변 데이터를 한 번에 전송
-    const allAnswers = Object.entries(answers).map(([questionIndex, answer]) => {
-      const question = questions[parseInt(questionIndex)];
-      return {
-        questionId: question.id, // 실제 질문 ID 사용
-        questionText: question.text,
-        answerText: answer.text,
-        answerIndex: answer.index,
-        answerCategory: question.category
-      };
-    });
+    // 모든 답변 데이터를 한 번에 전송 (질문 ID 기준 정렬)
+    const allAnswers = Object.entries(answers)
+      .map(([questionIndex, answer]) => {
+        const question = questions[parseInt(questionIndex)];
+        return {
+          questionId: question.id, // 실제 질문 ID 사용
+          questionText: question.text,
+          answerText: answer.text,
+          answerIndex: answer.index,
+          answerCategory: question.category
+        };
+      })
+      .sort((a, b) => a.questionId - b.questionId);
     
     console.log('전송할 전체 답변 데이터:', allAnswers);
     
@@ -1035,6 +1047,10 @@ async function handleBookConsultation() {
   } catch (error) {
     console.error('상담 예약 오류:', error);
     showErrorModal('상담 예약 중 오류가 발생했습니다.');
+  } finally {
+    isLoading = false;
+    bookConsultationBtn.disabled = false;
+    bookConsultationBtn.textContent = originalBtnText;
   }
 }
 

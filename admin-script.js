@@ -236,9 +236,9 @@ function showInquiryDetail(sessionId) {
         <p>총 ${inquiry.totalQuestions}개 질문에 답변</p>
       </div>
       <div class="detail-answers">
-        ${inquiry.answers.map((answer, index) => `
+        ${inquiry.answers.map((answer) => `
           <div class="detail-answer">
-            <div class="answer-number">Q${index + 1}</div>
+            <div class="answer-number">Q${answer.questionId}</div>
             <div class="answer-content">
               <div class="answer-question">${answer.questionText}</div>
               <div class="answer-text">${answer.answerText}</div>
